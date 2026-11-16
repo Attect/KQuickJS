@@ -1194,7 +1194,16 @@ class JSParser(private val s: JSParseState) {
     
     private fun skipBalancedParens() {
         var depth = 0
+        var prev = -1
         while (s.token.val1 != JSTokenVal.TOK_EOF.value && !s.hasError) {
+            /* 词法级跳过也必须识别 regex 字面量：否则 /"/ 中的引号会被
+             * 当成字符串起点，导致后续字符串整体错位（TCQ adapter 实测）。 */
+            if (s.token.val1 == '/'.code && regexCanStart(prev)) {
+                if (!s.parseRegexpLiteral()) return
+                prev = JSTokenVal.TOK_REGEXP.value
+                s.nextToken()
+                continue
+            }
             when (s.token.val1) {
                 '('.code -> depth++
                 ')'.code -> {
@@ -1202,13 +1211,21 @@ class JSParser(private val s: JSParseState) {
                     if (depth == 0) { s.nextToken(); return }
                 }
             }
+            prev = s.token.val1
             s.nextToken()
         }
     }
     
     private fun skipBalancedBraces() {
         var depth = 0
+        var prev = -1
         while (s.token.val1 != JSTokenVal.TOK_EOF.value && !s.hasError) {
+            if (s.token.val1 == '/'.code && regexCanStart(prev)) {
+                if (!s.parseRegexpLiteral()) return
+                prev = JSTokenVal.TOK_REGEXP.value
+                s.nextToken()
+                continue
+            }
             when (s.token.val1) {
                 '{'.code -> depth++
                 '}'.code -> {
@@ -1216,6 +1233,7 @@ class JSParser(private val s: JSParseState) {
                     if (depth == 0) { s.nextToken(); return }
                 }
             }
+            prev = s.token.val1
             s.nextToken()
         }
     }

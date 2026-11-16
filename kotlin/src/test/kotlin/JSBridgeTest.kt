@@ -164,6 +164,157 @@ class JSBridgeTest {
     }
 
     @Test
+    fun testJsonStringConcatenation() {
+        val (ctx, bridge) = newBridgeContext()
+        val value = bridge.eval(
+            "var rule = '{\"rule_instance_id\":\"rule-1\"}'; var body = '{\"operation\":\"confirm\",\"rule_instance\":' + rule + '}'; body"
+        )
+        assertEquals("{\"operation\":\"confirm\",\"rule_instance\":{\"rule_instance_id\":\"rule-1\"}}", value)
+        ctx.hashCode()
+    }
+
+    @Test
+    fun testJsonStringConcatInCall() {
+        val (ctx, bridge) = newBridgeContext()
+        val value = bridge.eval(
+            "function requestRaw(x) { return x; }" +
+                "var rule = '{}'; requestRaw('{\"operation\":\"a\",\"rule_instance\":' + rule + '}')"
+        )
+        assertEquals("{\"operation\":\"a\",\"rule_instance\":{}}", value)
+        ctx.hashCode()
+    }
+
+    @Test
+    fun testRegexWithBackslash() {
+        val (ctx, bridge) = newBridgeContext()
+        val value = bridge.eval(
+            "var s = 'a\\\\b'; s.replace(/\\\\/g, '-')"
+        )
+        assertEquals("a-b", value)
+        ctx.hashCode()
+    }
+
+    @Test
+    fun testBackslashCharacterLiteral() {
+        val (ctx, bridge) = newBridgeContext()
+        assertEquals("\\", bridge.eval("var c = '\\\\'; c"))
+        ctx.hashCode()
+    }
+
+    @Test
+    fun testJsonEscapeReplaceChain() {
+        val (ctx, bridge) = newBridgeContext()
+        val value = bridge.eval(
+            "var s = 'a\"b'; s.replace(/\\\\/g, '\\\\\\\\').replace(/\"/g, '\\\\\"')"
+        )
+        assertEquals("a\\\"b", value)
+        ctx.hashCode()
+    }
+
+    @Test
+    fun testJsonTailConcat() {
+        val (ctx, bridge) = newBridgeContext()
+        val value = bridge.eval(
+            "var tcqSession = 's'; var body = '\"}],\"session_id\":\"' + tcqSession + '\"}'; body"
+        )
+        assertEquals("\"}],\"session_id\":\"s\"}", value)
+        ctx.hashCode()
+    }
+
+    @Test
+    fun testMultilineStringConcat() {
+        val (ctx, bridge) = newBridgeContext()
+        val value = bridge.eval(
+            "var body = 'a' +\n  'b';\nbody"
+        )
+        assertEquals("ab", value)
+        ctx.hashCode()
+    }
+
+    @Test
+    fun testRegexQuoteSimple() {
+        val (ctx, bridge) = newBridgeContext()
+        val out = bridge.eval("var s = 'a\"b'; s.replace(/\"/g, 'x')", "regex-quote.js")
+        assertEquals("axb", out)
+        ctx.hashCode()
+    }
+
+    @Test
+    fun testRegexChainSimple() {
+        val (ctx, bridge) = newBridgeContext()
+        val out = bridge.eval(
+            "var s = 'a\"b'; s.replace(/\\\\/g, '\\\\\\\\').replace(/\"/g, '\\\\\"')",
+            "regex-chain.js"
+        )
+        assertEquals("a\\\"b", out)
+        ctx.hashCode()
+    }
+
+    @Test
+    fun testRegexChainInConcat() {
+        val (ctx, bridge) = newBridgeContext()
+        val out = bridge.eval(
+            "var s = 'a\"b'; var b = 'x' + s.replace(/\\\\/g, '\\\\\\\\').replace(/\"/g, '\\\\\"') + 'y'; b",
+            "regex-concat.js"
+        )
+        assertEquals("xa\\\"by", out)
+        ctx.hashCode()
+    }
+
+    @Test
+    fun testRegexChainMultiline() {
+        val (ctx, bridge) = newBridgeContext()
+        val out = bridge.eval(
+            "var s = 'a\"b'; var b = 'x' +\n  s.replace(/\\\\/g, '\\\\\\\\').replace(/\"/g, '\\\\\"') +\n  'y'; b",
+            "regex-multiline.js"
+        )
+        assertEquals("xa\\\"by", out)
+        ctx.hashCode()
+    }
+
+    @Test
+    fun testRegexAfterQuotedPrefix() {
+        val (ctx, bridge) = newBridgeContext()
+        val out = bridge.eval(
+            "var s = 'a\"b'; var b = 'x\":\"' + s.replace(/\\\\/g, '\\\\\\\\').replace(/\"/g, '\\\\\"') + '\":\"y'; b",
+            "regex-prefix.js"
+        )
+        assertEquals("x\":\"a\\\"b\":\"y", out)
+        ctx.hashCode()
+    }
+
+    @Test
+    fun testSendMessagePattern() {
+        val (ctx, bridge) = newBridgeContext()
+        val code = """
+            var tcqSession = 's';
+            function sendMessage(args) {
+              var text = 'abc';
+              var body = '{"operation":"query","messages":[{"role":"user","content":"' +
+                text.replace(/\\/g, '\\\\').replace(/"/g, '\\"') +
+                '"}],"session_id":"' + tcqSession + '"}';
+              return body;
+            }
+            sendMessage({ text: 'abc' })
+        """.trimIndent()
+        val out = bridge.eval(code, "send-pattern.js")
+        assertTrue(out.toString().contains("abc"))
+        ctx.hashCode()
+    }
+
+    
+
+    @Test
+    fun testMapStringPropertyArgument() {
+        val (ctx, bridge) = newBridgeContext()
+        val fn = bridge.eval("var fn = function (a) { return a.text; }; fn") as JSRawValue
+        val text = "请查询华东测试中心2024-10-01至2024-10-31的用例通过率"
+        val result = bridge.call(fn.value, listOf(linkedMapOf("text" to text)))
+        assertEquals(text, result, "宿主Map字符串属性传入JS后应保持字符串")
+        ctx.hashCode()
+    }
+
+    @Test
     fun testRawValueRoundTrip() {
         val (ctx, bridge) = newBridgeContext()
         /* 非数据值（函数）经通用转换以 JSRawValue 包装，再转换时原样透传 */
