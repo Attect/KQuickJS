@@ -1,18 +1,9 @@
 name: C/C++ CI
 
+# 注意：本工作流仅通过入口 ci.yml 的 workflow_call 调用（或手动触发）。
+# 不再单独监听 push/pull_request，避免一次推送产生多个重复 run、
+# 多个 macOS job 同时争抢 hosted runner 容量，以及 Gradle 缓存 key 并发冲突。
 on:
-  push:
-    branches: [ kotlin-implementation ]
-    paths-ignore:
-      - 'kotlin/**'
-      - 'docs/**'
-      - '*.md'
-  pull_request:
-    branches: [ kotlin-implementation ]
-    paths-ignore:
-      - 'kotlin/**'
-      - 'docs/**'
-      - '*.md'
   workflow_dispatch:
   workflow_call:
 
@@ -60,40 +51,6 @@ jobs:
             build/mqjs
             build/example
             build/libmquickjs.so
-            build/libmquickjs.a
-
-  build-macos:
-    name: macOS (arm64)
-    runs-on: macos-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Configure CMake
-        run: cmake -B build -DCMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }}
-
-      - name: Build
-        run: cmake --build build --config ${{ env.BUILD_TYPE }} --parallel
-
-      - name: Run tests
-        working-directory: build
-        run: |
-          ./mqjs ../tests/test_closure.js
-          ./mqjs ../tests/test_language.js
-          ./mqjs ../tests/test_loop.js
-          ./mqjs ../tests/test_builtin.js
-          ./mqjs -o test_builtin.bin ../tests/test_builtin.js
-          ./mqjs -b test_builtin.bin
-          ./example ../tests/test_rect.js
-
-      - name: Upload artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: mquickjs-macos-arm64
-          path: |
-            build/mqjs
-            build/example
-            build/libmquickjs.dylib
             build/libmquickjs.a
 
   build-mingw:

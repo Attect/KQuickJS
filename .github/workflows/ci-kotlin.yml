@@ -1,16 +1,9 @@
 name: Kotlin CI
 
+# 注意：本工作流仅通过入口 ci.yml 的 workflow_call 调用（或手动触发）。
+# 不再单独监听 push/pull_request，避免一次推送产生多个重复 run、
+# 多个 macOS job 同时争抢 hosted runner 容量，以及 Gradle 缓存 key 并发冲突。
 on:
-  push:
-    branches: [ kotlin-implementation ]
-    paths:
-      - 'kotlin/**'
-      - '.github/workflows/ci-kotlin.yml'
-  pull_request:
-    branches: [ kotlin-implementation ]
-    paths:
-      - 'kotlin/**'
-      - '.github/workflows/ci-kotlin.yml'
   workflow_dispatch:
   workflow_call:
 
@@ -21,11 +14,7 @@ env:
 jobs:
   build:
     name: Build & Test
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ ubuntu-latest, macos-latest ]
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -57,31 +46,19 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-reports-${{ matrix.os }}
+          name: test-reports-ubuntu-latest
           path: kotlin/build/reports/tests/
 
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
-          name: kquickjs-jar-${{ matrix.os }}
+          name: kquickjs-jar-ubuntu-latest
           path: kotlin/build/libs/*.jar
 
   native-build:
-    name: Native Image (${{ matrix.os }}-${{ matrix.arch }})
-    runs-on: ${{ matrix.runner }}
+    name: Native Image (linux-x64)
+    runs-on: ubuntu-latest
     needs: build
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: linux
-            arch: x64
-            runner: ubuntu-latest
-            ext: ''
-          - os: macos
-            arch: aarch64
-            runner: macos-latest
-            ext: ''
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -118,12 +95,12 @@ jobs:
         shell: bash
         run: |
           mkdir -p dist
-          cp kotlin/build/native/nativeCompile/kquickjs dist/kquickjs-${{ matrix.os }}-${{ matrix.arch }}
+          cp kotlin/build/native/nativeCompile/kquickjs dist/kquickjs-linux-x64
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: kquickjs-native-${{ matrix.os }}-${{ matrix.arch }}
+          name: kquickjs-native-linux-x64
           path: dist/*
 
   code-quality:

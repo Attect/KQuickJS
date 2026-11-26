@@ -1,10 +1,8 @@
 name: Code Quality
 
+# 注意：本工作流仅通过入口 ci.yml 的 workflow_call 调用（或手动触发）。
+# 不再单独监听 push/pull_request，避免一次推送产生多个重复 run 争抢 runner。
 on:
-  push:
-    branches: [ kotlin-implementation ]
-  pull_request:
-    branches: [ kotlin-implementation ]
   workflow_dispatch:
   workflow_call:
 
