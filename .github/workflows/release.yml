@@ -20,21 +20,8 @@ permissions:
 
 jobs:
   build-c:
-    name: Build C (${{ matrix.os }}-${{ matrix.arch }})
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      matrix:
-        include:
-          - os: linux
-            arch: x64
-            runner: ubuntu-latest
-            ext: ''
-            libext: '.so'
-          - os: macos
-            arch: arm64
-            runner: macos-latest
-            ext: ''
-            libext: '.dylib'
+    name: Build C (linux-x64)
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -50,16 +37,15 @@ jobs:
         shell: bash
         run: |
           mkdir -p dist
-          VERSION="${{ github.event.inputs.version || github.ref_name }}"
-          cp build/mqjs dist/mqjs-${{ matrix.os }}-${{ matrix.arch }}
-          cp build/example dist/example-${{ matrix.os }}-${{ matrix.arch }}
-          cp build/libmquickjs${{ matrix.libext }} dist/libmquickjs-${{ matrix.os }}-${{ matrix.arch }}${{ matrix.libext }}
-          cp build/libmquickjs.a dist/libmquickjs-${{ matrix.os }}-${{ matrix.arch }}.a
+          cp build/mqjs dist/mqjs-linux-x64
+          cp build/example dist/example-linux-x64
+          cp build/libmquickjs.so dist/libmquickjs-linux-x64.so
+          cp build/libmquickjs.a dist/libmquickjs-linux-x64.a
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: mquickjs-c-${{ matrix.os }}-${{ matrix.arch }}
+          name: mquickjs-c-linux-x64
           path: dist/*
 
   build-kotlin-jar:
@@ -97,19 +83,8 @@ jobs:
           path: dist/*.jar
 
   build-kotlin-native:
-    name: Build Native (${{ matrix.os }}-${{ matrix.arch }})
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      matrix:
-        include:
-          - os: linux
-            arch: x64
-            runner: ubuntu-latest
-            ext: ''
-          - os: macos
-            arch: aarch64
-            runner: macos-latest
-            ext: ''
+    name: Build Native (linux-x64)
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -136,12 +111,12 @@ jobs:
         shell: bash
         run: |
           mkdir -p dist
-          cp kotlin/build/native/nativeCompile/kquickjs dist/kquickjs-native-${{ matrix.os }}-${{ matrix.arch }}
+          cp kotlin/build/native/nativeCompile/kquickjs dist/kquickjs-native-linux-x64
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: kquickjs-native-${{ matrix.os }}-${{ matrix.arch }}
+          name: kquickjs-native-linux-x64
           path: dist/*
 
   create-release:
@@ -163,7 +138,7 @@ jobs:
       - name: Prepare release files
         run: |
           mkdir -p release
-          find artifacts -type f \( -name "*.exe" -o -name "kquickjs-*" -o -name "mqjs-*" -o -name "*.jar" -o -name "*.dll" -o -name "*.so" -o -name "*.dylib" -o -name "*.a" -o -name "*.lib" \) -exec cp {} release/ \;
+          find artifacts -type f \( -name "*.exe" -o -name "kquickjs-*" -o -name "mqjs-*" -o -name "*.jar" -o -name "*.dll" -o -name "*.so" -o -name "*.a" -o -name "*.lib" \) -exec cp {} release/ \;
           ls -la release/
 
       - name: Generate changelog
@@ -184,12 +159,10 @@ jobs:
             
             #### C Version
             - **Linux x64**: `mquickjs-c-linux-x64`
-            - **macOS ARM64**: `mquickjs-c-macos-arm64`
             
             #### Kotlin Version
             - **JAR**: `kquickjs-jar` (cross-platform)
             - **Native Linux x64**: `kquickjs-native-linux-x64`
-            - **Native macOS ARM64**: `kquickjs-native-macos-aarch64`
             
             ### Usage
             
