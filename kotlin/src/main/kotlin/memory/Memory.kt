@@ -1,6 +1,7 @@
 package app.muka.project.kquickjs.memory
 
 import app.muka.project.kquickjs.JSW
+import app.muka.project.kquickjs.jsDecodeString
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -100,16 +101,17 @@ class Memory private constructor(val size: Int, val buffer: ByteBuffer) {
     
     fun isValidOffset(offset: Int): Boolean = offset >= 0 && offset < size
     
+    /* NUL 结尾的 UTF-8 C 串读取，与 putString 的 UTF-8 写入严格对称：
+     * 按 NUL 截断出字节区间后走引擎统一的 UTF-8 解码（jsDecodeString，
+     * 无效字节按 U+FFFD、代理项按单个码元保留，语义与 jsGetString 一致）。
+     * 禁止逐字节 toChar() 展宽——那会把 UTF-8 多字节序列（每字节 ≥0x80，
+     * Kotlin Byte 有符号）符号扩展成 U+FF80–U+FFFF 段乱码字符。
+     * maxLength 沿用「解码后字符数」截断语义。 */
     fun getString(offset: Int, maxLength: Int = Int.MAX_VALUE): String {
-        val sb = StringBuilder()
-        var i = offset
-        while (i < size && sb.length < maxLength) {
-            val b = buffer.get(i)
-            if (b == 0.toByte()) break
-            sb.append(b.toInt().toChar())
-            i++
-        }
-        return sb.toString()
+        if (offset >= size) return ""
+        var end = offset
+        while (end < size && buffer.get(end) != 0.toByte()) end++
+        return jsDecodeString(getBytes(offset, end - offset)).take(maxLength)
     }
     
     fun putString(offset: Int, str: String): Int {

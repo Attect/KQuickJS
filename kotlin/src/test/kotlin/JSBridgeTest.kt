@@ -82,6 +82,23 @@ class JSBridgeTest {
     }
 
     @Test
+    fun testEngineConcatUtf8RoundTrip() {
+        val (ctx, bridge) = newBridgeContext()
+        /* UTF-8 拼接路径回归（对应 Memory.getString UTF-8 根修）：全角标点
+         * 相邻对「！（」与中文长串经 doAdd 拼接后桥接读回宿主，逐字符
+         * 相等；emoji 额外覆盖 4 字节 UTF-8（UTF-16 代理对）。 */
+        val label = "统计一下！（质量部）🚀"
+        bridge.function("data.label") { _ -> label }
+        assertEquals(label, bridge.eval("'' + data.label()"))
+        assertEquals(label, bridge.eval("var s = '' + data.label(); s"))
+        /* 字面量 + 全角标点相邻对拼接（不含 emoji 的对照路径） */
+        assertEquals("统计一下！（质量部）", bridge.eval("'统计一下！（质量部）' + ''"))
+        /* TAB / 换行等控制字符允许原样存在于字符串内容中，不得被转换或注入 */
+        assertEquals("\t\n统计", bridge.eval("var t = \"\\t\\n统计\"; '' + t"))
+        ctx.hashCode()
+    }
+
+    @Test
     fun testKotlinToJsAndBack() {
         val ctx = newBridgeContext().first
         val cases: List<Any?> = listOf(
