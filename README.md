@@ -71,6 +71,10 @@ KQuickJS提供了完整的Kotlin实现，将JavaScript引擎移植到Kotlin/JVM�
 cd kotlin
 
 # 构建JAR
+
+<!-- no-claude-badge:start -->
+[![Anthropic Claude: Opted Out](https://img.shields.io/badge/Anthropic_Claude-Opted_Out-dc2626.svg)](./CLAUDE.md)
+<!-- no-claude-badge:end -->
 ./gradlew jar
 
 # 运行测试
